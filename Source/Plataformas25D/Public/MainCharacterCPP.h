@@ -6,9 +6,12 @@
 #include "InputAction.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/Character.h"
+#include "Components/SphereComponent.h"
 #include "MainCharacterCPP.generated.h"
 
 class UInputMappingContext;
+class UAnimMontage;
+struct FInputActionValue;
 
 UCLASS() //Macro
 class PLATAFORMAS25D_API AMainCharacterCPP : public ACharacter
@@ -26,12 +29,28 @@ protected:
 public:	
 	
 	int combo;
+	int press = 0;
 	bool death;
 	bool jumping;
 	float horizontal;
+	bool climbing;
+	bool onTrigger;
+	bool inCombo;
+	
+	FTimerHandle timer;
 	
 	UPROPERTY(EditAnywhere, Category = Components)
 	UCameraComponent* camera;
+	
+	
+	UPROPERTY(EditAnywhere, Category = Components)
+	USphereComponent* punchLeftCollider;
+	UPROPERTY(EditAnywhere, Category = Components)
+	USphereComponent* punchRightCollider;
+	UPROPERTY(EditAnywhere, Category = Components)
+	USphereComponent* kickCollider;
+	UPROPERTY(EditAnywhere, Category = Components)
+	USphereComponent* kneeCollider;
 	
 	UPROPERTY(EditAnywhere, Category = Input)
 	UInputMappingContext* mappingContext;
@@ -51,6 +70,18 @@ public:
 	UPROPERTY(EditAnywhere, Category = Input)
 	UInputAction* climbAction;
 	
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* punch1Montage;
+	
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* kick1Montage;
+	
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* combo1Montage;
+	
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* hitMontage;
+	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
@@ -61,8 +92,24 @@ public:
 	void StopMovement();
 	void Pause(const FInputActionValue& value);
 	void Punch(const FInputActionValue& value);
+	UFUNCTION()
+	void FinishCombo(UAnimMontage* animMontage, bool interrupted);
+	void StartCombo(int _step);
 	void Jumping(const FInputActionValue& value);
-	void StopJumping();
 	void Climb(const FInputActionValue& value);
+	void ResetClimb();
+	void SetClimb();
 	
+	UFUNCTION()
+	void OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, 
+		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
+		int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+	
+	void PunchCollider();
+	void FootCollider();
+	void KneeCollider();
+	void DesactivateColliders();
+	
+	void TakeDamage(float damage);
+	void RecuperarInputs();
 };

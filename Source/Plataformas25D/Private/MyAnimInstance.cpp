@@ -3,6 +3,8 @@
 
 #include "MyAnimInstance.h"
 
+#include "GameFramework/CharacterMovementComponent.h"
+
 void UMyAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
@@ -10,7 +12,8 @@ void UMyAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	if (IsValid(player))
 	{
 		horizontal = FMath::Abs(player->horizontal);
-		jumping = player->jumping;
+		jumping = player->GetCharacterMovement()->IsFalling();
+		isClimbing = player->climbing;
 	}
 }
 

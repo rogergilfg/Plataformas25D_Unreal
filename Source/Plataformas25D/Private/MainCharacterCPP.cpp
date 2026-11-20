@@ -7,6 +7,8 @@
 
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "MyGameInstance.h"
+#include "Components/SphereComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Rendering/RenderCommandPipes.h"
 
@@ -18,6 +20,24 @@ AMainCharacterCPP::AMainCharacterCPP()
 	PrimaryActorTick.bCanEverTick = true;
 	camera = CreateDefaultSubobject<UCameraComponent>("MainCamera");
 	camera->SetupAttachment(RootComponent);
+	punchRightCollider = CreateDefaultSubobject<USphereComponent>("RightPunch");
+	kickCollider = CreateDefaultSubobject<USphereComponent>("RightFoot");
+	kneeCollider = CreateDefaultSubobject<USphereComponent>("RightUpLeg");
+	
+	const FAttachmentTransformRules attachmentRules = FAttachmentTransformRules
+		(EAttachmentRule::SnapToTarget,
+		EAttachmentRule::SnapToTarget,
+		EAttachmentRule::KeepWorld,
+		false);
+	
+	punchRightCollider->AttachToComponent(GetMesh(), attachmentRules , "RightHand");
+	punchRightCollider->SetSphereRadius(18);
+	
+	kickCollider->AttachToComponent(GetMesh(), attachmentRules , "RightFoot");
+	kickCollider->SetSphereRadius(18);
+	
+	kneeCollider->AttachToComponent(GetMesh(), attachmentRules , "RightUpLeg");
+	kneeCollider->SetSphereRadius(18);
 }
 
 // Called when the game starts or when spawned
@@ -39,11 +59,16 @@ void AMainCharacterCPP::BeginPlay()
 	
 	subsystem->AddMappingContext(mappingContext, 0);
 	
-	
 	//UE_Log(LogTemp, Log), TEXT("Aura")); Imprimir en el Log de Unreal
 	
 	GEngine->AddOnScreenDebugMessage(-1, 10.0f, FColor::Orange, TEXT("Hola nena que tal"));
 	
+	if (IsValid(punchRightCollider) && IsValid(kickCollider) && IsValid(kneeCollider))
+	{
+		punchRightCollider->OnComponentBeginOverlap.AddDynamic(this, &AMainCharacterCPP::OnPunchBeginOverlap);
+		kickCollider->OnComponentBeginOverlap.AddDynamic(this, &AMainCharacterCPP::OnPunchBeginOverlap);
+		kneeCollider->OnComponentBeginOverlap.AddDynamic(this, &AMainCharacterCPP::OnPunchBeginOverlap);
+	}
 }
 
 // Called every frame
@@ -67,22 +92,23 @@ void AMainCharacterCPP::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	
 	enhancedInput->BindAction(moveAction, ETriggerEvent::Triggered, this, &AMainCharacterCPP::Move);
 	enhancedInput->BindAction(moveAction, ETriggerEvent::Completed, this, &AMainCharacterCPP::StopMovement);
-	
 	enhancedInput->BindAction(pauseAction, ETriggerEvent::Started, this, &AMainCharacterCPP::Pause);
 	enhancedInput->BindAction(punchAction, ETriggerEvent::Started, this, &AMainCharacterCPP::Punch);
+	
 	enhancedInput->BindAction(jumpAction, ETriggerEvent::Started, this, &AMainCharacterCPP::Jumping);
 	enhancedInput->BindAction(jumpAction, ETriggerEvent::Completed, this, &AMainCharacterCPP::StopJumping);
 
 	
-	enhancedInput->BindAction(climbAction, ETriggerEvent::Started, this, &AMainCharacterCPP::Climb);
+	enhancedInput->BindAction(climbAction, ETriggerEvent::Started, this, &AMainCharacterCPP::SetClimb);
 	enhancedInput->BindAction(climbAction, ETriggerEvent::Triggered, this, &AMainCharacterCPP::Climb);
-	enhancedInput->BindAction(climbAction, ETriggerEvent::Canceled, this, &AMainCharacterCPP::Climb);
-	enhancedInput->BindAction(climbAction, ETriggerEvent::Completed, this, &AMainCharacterCPP::Climb);
+	enhancedInput->BindAction(climbAction, ETriggerEvent::Canceled, this, &AMainCharacterCPP::ResetClimb);
+	enhancedInput->BindAction(climbAction, ETriggerEvent::Completed, this, &AMainCharacterCPP::ResetClimb);
 	
 }
 
 void AMainCharacterCPP::Move(const FInputActionValue& value)
 {
+	
 	horizontal = value.Get<float>();
 	AddMovementInput(FVector(horizontal, 0, 0));
 	if (horizontal < 0)
@@ -107,10 +133,85 @@ void AMainCharacterCPP::Pause(const FInputActionValue& value)
 
 void AMainCharacterCPP::Punch(const FInputActionValue& value)
 {
+	
+	if (jumping == true || death == true)
+	{
+		return;
+	}
+	
+	if (inCombo == false)
+	{
+		StartCombo(0);
+
+	}
+	else
+	{
+		press += 1;
+	}
+	
 }
+
+void AMainCharacterCPP::FinishCombo(UAnimMontage* animMontage, bool interrupted)
+{
+	
+	if (interrupted == false && press > 0 && combo < 2)
+	{
+		press -= 1;
+		StartCombo(combo + 1);
+	}
+	else
+	{
+		combo = 0;
+		inCombo = false;
+		press = 0;
+	}
+}
+
+
+void AMainCharacterCPP::StartCombo(int _step)
+{
+	
+	UAnimMontage* animMontage = nullptr;
+	
+	if (_step == 0)
+	{
+		animMontage = punch1Montage;
+	}
+	else if (_step == 1)
+	{
+		animMontage = kick1Montage;
+	}
+	else if (_step == 2)
+	{
+		animMontage = combo1Montage;
+		combo = 0;
+	}
+	
+	if (animMontage == nullptr)
+	{
+		return;
+	}
+	
+	combo = _step;
+	inCombo = true;
+	PlayAnimMontage(animMontage);
+	
+	UAnimInstance* animInstance = GetMesh()->GetAnimInstance();
+	if (animInstance == nullptr)
+	{
+		return;
+	}
+
+	// Aqui cuando acaba la animacion se llama a Finish combo y se le dice que al acabar se ejecute el animMontage
+	FOnMontageEnded endDelegate;
+	endDelegate.BindUObject(this, &AMainCharacterCPP::FinishCombo);
+	animInstance->Montage_SetEndDelegate(endDelegate, animMontage);
+}
+
 
 void AMainCharacterCPP::Jumping(const FInputActionValue& value)
 {
+	
 	if (combo<1 && !GetCharacterMovement()->IsFalling())
 	{
 		Jump();
@@ -125,14 +226,101 @@ void AMainCharacterCPP::Jumping(const FInputActionValue& value)
 	
 }
 
-void AMainCharacterCPP::StopJumping()
-{
-	Super::StopJumping();
-	
-	jumping = false;
-}
-
 void AMainCharacterCPP::Climb(const FInputActionValue& value)
 {
+	
+	if (onTrigger == true)
+	{
+		GetMesh()->SetWorldRotation(FRotator(0, 180, 0));
+		AddMovementInput(FVector(0, 1, 0));
+	}
 }
+
+void AMainCharacterCPP::ResetClimb()
+{
+	
+	climbing = false;
+	GetMesh()->SetWorldRotation(FRotator(0, -90, 0));
+}
+
+void AMainCharacterCPP::SetClimb()
+{
+	
+	if (onTrigger == true)
+	{
+		climbing = true;
+		GetCharacterMovement()->StopMovementImmediately();
+		GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+	}
+}
+
+void AMainCharacterCPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
+	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	/*EnemyController* enemyController = Cast<EnemyController>(otherActor1);
+	if (IsValid(enemyController))
+	{
+		enemyController.TakeDamage();
+	}*/
+	
+}
+
+void AMainCharacterCPP::PunchCollider()
+{
+	punchRightCollider->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+void AMainCharacterCPP::FootCollider()
+{
+	kickCollider->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+void AMainCharacterCPP::KneeCollider()
+{
+	kneeCollider->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+void AMainCharacterCPP::DesactivateColliders()
+{
+	punchRightCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	kickCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	kneeCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+void AMainCharacterCPP::TakeDamage(float _damage)
+{
+	UMyGameInstance* myGameInstance = Cast<UMyGameInstance>(GetGameInstance());
+	if (!IsValid(myGameInstance))
+	{
+		return;
+	}
+	
+	myGameInstance->life=_damage;
+	
+	APlayerController* playerController = Cast<APlayerController>(Controller);
+	DisableInput(playerController);
+	
+	if (myGameInstance->life<=0)
+	{
+		//muerte
+		death=true;
+		//UI de GameOver
+	}
+	else
+	{
+		//hit
+		PlayAnimMontage(hitMontage);
+		GetWorld()->GetTimerManager().SetTimer(timer, this, 
+			&AMainCharacterCPP::RecuperarInputs, hitMontage->GetPlayLength());
+	}
+	
+	//Acceder a la UI y actualizar barra de vida
+}
+
+void AMainCharacterCPP::RecuperarInputs()
+{
+	APlayerController* playerController = Cast<APlayerController>(Controller);
+	EnableInput(playerController);
+}
+
 

@@ -27,6 +27,12 @@ class PLATAFORMAS25D_API UMyAnimInstance : public UAnimInstance
 		UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 		bool isFalling;
 	
+		UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+		bool isClimbing;
+	
+		UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+		bool death;
+	
 	
 	
 		virtual void NativeUpdateAnimation(float DeltaSeconds) override; //Es como un update del blueprint en el Anim
