@@ -3,7 +3,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AudioManager_CPP.h"
 #include "InputAction.h"
+#include "UI.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/Character.h"
 #include "Components/SphereComponent.h"
@@ -38,13 +40,15 @@ public:
 	bool inCombo;
 	
 	FTimerHandle timer;
+	FTimerHandle timerLife;
+	FTimerHandle timerCollectionables;
+
+
 	
 	UPROPERTY(EditAnywhere, Category = Components)
 	UCameraComponent* camera;
 	
 	
-	UPROPERTY(EditAnywhere, Category = Components)
-	USphereComponent* punchLeftCollider;
 	UPROPERTY(EditAnywhere, Category = Components)
 	USphereComponent* punchRightCollider;
 	UPROPERTY(EditAnywhere, Category = Components)
@@ -81,6 +85,31 @@ public:
 	
 	UPROPERTY(EditAnywhere, Category = Animations)
 	UAnimMontage* hitMontage;
+	
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* deathMontage;
+	
+	UPROPERTY(EditAnywhere, Category = UI)
+	TSubclassOf<UUI> UIClass; //Esto coge una clase
+	
+	UPROPERTY(EditAnywhere, Category = UI)
+	UUI* GameplayUI; //Esto coge un objeto
+	
+	UPROPERTY(editAnywhere, Category = Audio)
+	USoundCue* walkSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* jumpSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* climbSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundCue* attackSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* deathSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* hitSFX;
+
+	UAudioManager_CPP* audioManager;
+	
 	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;

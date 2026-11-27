@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "AITypes.h"
+#include "AudioManager_CPP.h"
 #include "Components/SphereComponent.h"
 #include "GameFramework/Character.h"
 #include "Navigation/PathFollowingComponent.h"
@@ -27,6 +28,14 @@ public:
 	bool death;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	float speed;
+	UPROPERTY(EditAnywhere, Category = Stats)
+	float life;
+	
+	
+	bool OnHit;
+	bool IsPunching;
+	
+	FTimerHandle PunchTimer;
 	
 	UPROPERTY(EditAnywhere, Category = Components)
 	USphereComponent* punchLeftCollider;
@@ -35,6 +44,16 @@ public:
 	
 	UPROPERTY(EditAnywhere)
 	UPawnSensingComponent* pawnSensing;
+	
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* punching;
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* hit;
+	
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* hitSFX;
+	
+	UAudioManager_CPP* audioManager;
 	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
@@ -48,4 +67,13 @@ public:
 	UFUNCTION()
 	void OnTouchPawn(FAIRequestID aiID, EPathFollowingResult::Type result);
 	
+	void Attack();
+	void FinishAttack();
+	
+	void TakeDamage(float _damage);
+	
+	void AttackColliderLeft();
+	void AttackColliderRight();
+	void DesactivateCollider();
+
 };

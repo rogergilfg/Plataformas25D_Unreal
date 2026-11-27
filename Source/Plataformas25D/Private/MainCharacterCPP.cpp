@@ -5,11 +5,14 @@
 
 #include <ThirdParty/ShaderConductor/ShaderConductor/External/DirectXShaderCompiler/include/dxc/DXIL/DxilConstants.h>
 
+#include "AudioManager_CPP.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "LocalizationDescriptor.h"
 #include "MyGameInstance.h"
 #include "Components/SphereComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Rendering/RenderCommandPipes.h"
 
 class UEnhancedInputLocalPlayerSubsystem;
@@ -69,6 +72,18 @@ void AMainCharacterCPP::BeginPlay()
 		kickCollider->OnComponentBeginOverlap.AddDynamic(this, &AMainCharacterCPP::OnPunchBeginOverlap);
 		kneeCollider->OnComponentBeginOverlap.AddDynamic(this, &AMainCharacterCPP::OnPunchBeginOverlap);
 	}
+	
+	GameplayUI = CreateWidget<UUI>(playerController, UIClass);
+	
+	if (IsValid(GameplayUI))
+	{
+		GameplayUI->AddToViewport();
+		GetWorld()->GetTimerManager().SetTimer(timerLife, GameplayUI, &UUI::UpdateLife, 0.1f);
+		GetWorld()->GetTimerManager().SetTimer(timerCollectionables, GameplayUI, &UUI::UpdateCollectionableText, 0.1f);
+		
+		//GameplayUI->UpdateLife();
+		//GameplayUI->UpdateCollectionableText();
+	}
 }
 
 // Called every frame
@@ -118,7 +133,7 @@ void AMainCharacterCPP::Move(const FInputActionValue& value)
 	else
 	{
 		GetMesh()->SetRelativeRotation(FRotator(0, 270, 0));
-
+		
 	}
 }
 
@@ -216,14 +231,21 @@ void AMainCharacterCPP::Jumping(const FInputActionValue& value)
 	{
 		Jump();
 		jumping = false;
-		GEngine->AddOnScreenDebugMessage(-1, 10.0f, FColor::Yellow, TEXT("Jumping"));
+		GEngine->AddOnScreenDebugMessage(-1, 10.0f, 
+			FColor::Yellow, TEXT("Jumping"));
+		
+		if (!IsValid(audioManager))
+		{
+			return;
+		}
+		
+		audioManager->PlaySound(jumpSFX, GetActorLocation());
 	}
 	
 	if (GetCharacterMovement()->IsFalling())
 	{
 		jumping = true;
 	}
-	
 }
 
 void AMainCharacterCPP::Climb(const FInputActionValue& value)
@@ -233,12 +255,16 @@ void AMainCharacterCPP::Climb(const FInputActionValue& value)
 	{
 		GetMesh()->SetWorldRotation(FRotator(0, 180, 0));
 		AddMovementInput(FVector(0, 1, 0));
+			
+	} 
+	else
+	{
+		ResetClimb();
 	}
 }
 
 void AMainCharacterCPP::ResetClimb()
 {
-	
 	climbing = false;
 	GetMesh()->SetWorldRotation(FRotator(0, -90, 0));
 }
@@ -251,6 +277,13 @@ void AMainCharacterCPP::SetClimb()
 		climbing = true;
 		GetCharacterMovement()->StopMovementImmediately();
 		GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+		
+		if (!IsValid(audioManager))
+		{
+			return;
+		}
+		
+		audioManager->PlaySound(climbSFX, GetActorLocation());
 	}
 }
 
@@ -304,17 +337,29 @@ void AMainCharacterCPP::TakeDamage(float _damage)
 	{
 		//muerte
 		death=true;
+		PlayAnimMontage(deathMontage);
+		
 		//UI de GameOver
 	}
 	else
 	{
 		//hit
 		PlayAnimMontage(hitMontage);
+		
+		if (!IsValid(audioManager))
+		{
+			return;
+		}
+		
+		audioManager->PlaySound(hitSFX, GetActorLocation());
+		
 		GetWorld()->GetTimerManager().SetTimer(timer, this, 
 			&AMainCharacterCPP::RecuperarInputs, hitMontage->GetPlayLength());
 	}
 	
 	//Acceder a la UI y actualizar barra de vida
+	
+	GameplayUI->UpdateLife();
 }
 
 void AMainCharacterCPP::RecuperarInputs()

@@ -17,11 +17,11 @@ class PLATAFORMAS25D_API UMyGameInstance : public UGameInstance
 public:
 	
 	UPROPERTY(EditAnywhere, Category = "Parametros")
-	float life;
+	float life = 100;
 	UPROPERTY(EditAnywhere, Category = "Parametros")
-	float maxLife;
+	float maxLife = 100;
 	UPROPERTY(EditAnywhere, Category = "Parametros")
-	int collectable;
+	int collectionable;
 	
 	//UFUNCTION(BlueprintCallable)
 	//virtual void Init() override;

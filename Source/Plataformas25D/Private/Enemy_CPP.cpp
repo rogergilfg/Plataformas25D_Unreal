@@ -71,6 +71,7 @@ void AEnemy_CPP::OnTouchPawn(FAIRequestID aiID, EPathFollowingResult::Type resul
 	if (result == EPathFollowingResult::Success)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green, TEXT("Success"));
+		Attack();
 	}
 	else
 	{
@@ -78,8 +79,69 @@ void AEnemy_CPP::OnTouchPawn(FAIRequestID aiID, EPathFollowingResult::Type resul
 	}
 }
 
-void AEnemy_CPP::Move()
+void AEnemy_CPP::Attack()
 {
+	if (OnHit == false && death == false)
+	{
+		IsPunching = true;
+		PlayAnimMontage(punching);
+		GetWorld()->GetTimerManager().SetTimer(PunchTimer, this, &AEnemy_CPP::FinishAttack, punching->GetPlayLength());
+	}
+}
+
+void AEnemy_CPP::FinishAttack()
+{
+	IsPunching = false;
+}
+
+void AEnemy_CPP::TakeDamage(float _damage)
+{
+	OnHit = true;
 	
+	life = life - _damage;
+	
+	if (life <= 0 && death == false)
+	{
+		death = true;
+	}
+	else
+	{
+		AMainCharacterCPP* player = Cast<AMainCharacterCPP>(GetController());
+		if (!IsValid(player))
+		{
+			return;
+		}
+		if (player->combo >= 3)
+		{
+			
+		}
+		else
+		{
+			PlayAnimMontage(hit);
+			
+			if (IsValid(audioManager))
+			{
+				audioManager->PlaySound(hitSFX, GetActorLocation());
+			}
+			
+			OnHit = false;
+		}
+	}
+}
+
+void AEnemy_CPP::AttackColliderLeft()
+{
+	punchLeftCollider->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+void AEnemy_CPP::AttackColliderRight()
+{
+	punchRightCollider->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+void AEnemy_CPP::DesactivateCollider()
+{
+	punchLeftCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	punchRightCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
