@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "AITypes.h"
 #include "AudioManager_CPP.h"
+#include "MainCharacterCPP.h"
 #include "Components/SphereComponent.h"
 #include "GameFramework/Character.h"
 #include "Navigation/PathFollowingComponent.h"
@@ -30,12 +31,17 @@ public:
 	float speed;
 	UPROPERTY(EditAnywhere, Category = Stats)
 	float life;
+	UPROPERTY(EditAnywhere, Category = Stats)
+	float damage;
 	
 	
 	bool OnHit;
 	bool IsPunching;
+	bool PlayerDetected;
 	
 	FTimerHandle PunchTimer;
+	
+	AMainCharacterCPP* player;
 	
 	UPROPERTY(EditAnywhere, Category = Components)
 	USphereComponent* punchLeftCollider;
@@ -49,6 +55,8 @@ public:
 	UAnimMontage* punching;
 	UPROPERTY(EditAnywhere, Category = Animations)
 	UAnimMontage* hit;
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* deathMontage;
 	
 	UPROPERTY(EditAnywhere, Category = Audio)
 	USoundBase* hitSFX;
@@ -62,6 +70,11 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 	UFUNCTION()
+	void OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, 
+		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
+		int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+	
+	UFUNCTION()
 	void OnWatchPawn(APawn* Pawn);
 	
 	UFUNCTION()
@@ -70,7 +83,8 @@ public:
 	void Attack();
 	void FinishAttack();
 	
-	void TakeDamage(float _damage);
+	void TakeDamage(float _damage, int _combo);
+	void FinishHit();
 	
 	void AttackColliderLeft();
 	void AttackColliderRight();

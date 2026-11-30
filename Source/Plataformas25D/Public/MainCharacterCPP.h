@@ -30,6 +30,7 @@ protected:
 
 public:	
 	
+
 	int combo;
 	int press = 0;
 	bool death;
@@ -43,7 +44,8 @@ public:
 	FTimerHandle timerLife;
 	FTimerHandle timerCollectionables;
 
-
+	UPROPERTY(EditAnywhere, Category = Stats)
+	float damage;
 	
 	UPROPERTY(EditAnywhere, Category = Components)
 	UCameraComponent* camera;

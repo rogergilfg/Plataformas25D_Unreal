@@ -6,6 +6,7 @@
 #include <ThirdParty/ShaderConductor/ShaderConductor/External/DirectXShaderCompiler/include/dxc/DXIL/DxilConstants.h>
 
 #include "AudioManager_CPP.h"
+#include "Enemy_CPP.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "LocalizationDescriptor.h"
@@ -290,12 +291,11 @@ void AMainCharacterCPP::SetClimb()
 void AMainCharacterCPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	/*EnemyController* enemyController = Cast<EnemyController>(otherActor1);
+	AEnemy_CPP* enemyController = Cast<AEnemy_CPP>(OtherActor);
 	if (IsValid(enemyController))
 	{
-		enemyController.TakeDamage();
-	}*/
-	
+		enemyController->TakeDamage(damage, combo);
+	}
 }
 
 void AMainCharacterCPP::PunchCollider()
@@ -323,43 +323,59 @@ void AMainCharacterCPP::DesactivateColliders()
 void AMainCharacterCPP::TakeDamage(float _damage)
 {
 	UMyGameInstance* myGameInstance = Cast<UMyGameInstance>(GetGameInstance());
-	if (!IsValid(myGameInstance))
+	
+	GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Yellow, "Metodo valid");
+
+	
+	if (IsValid(myGameInstance))
 	{
-		return;
-	}
-	
-	myGameInstance->life=_damage;
-	
-	APlayerController* playerController = Cast<APlayerController>(Controller);
-	DisableInput(playerController);
-	
-	if (myGameInstance->life<=0)
-	{
-		//muerte
-		death=true;
-		PlayAnimMontage(deathMontage);
+		GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Yellow, "Instance valid");
 		
-		//UI de GameOver
-	}
-	else
-	{
-		//hit
-		PlayAnimMontage(hitMontage);
+		myGameInstance->life-=_damage;
+	
+		APlayerController* playerController = Cast<APlayerController>(Controller);
 		
-		if (!IsValid(audioManager))
+		if (IsValid(playerController))
 		{
-			return;
+			DisableInput(playerController);
+			
+			GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Yellow, "Controller valid");
+			
+			combo = 0;
+			
+			if (IsValid(GameplayUI))
+			{
+				GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Yellow, "Gameplay valid");
+				
+				if (myGameInstance->life<=0)
+				{
+					//muerte
+					death=true;
+					PlayAnimMontage(deathMontage);
+		
+					//UI de GameOver
+				}
+				else
+				{
+					//hit
+					PlayAnimMontage(hitMontage);
+		
+					GetWorld()->GetTimerManager().SetTimer(timer, this, 
+						&AMainCharacterCPP::RecuperarInputs, hitMontage->GetPlayLength());
+		
+					if (IsValid(audioManager))
+					{
+						audioManager->PlaySound(hitSFX, GetActorLocation());
+					}
+				}	
+			}
 		}
 		
-		audioManager->PlaySound(hitSFX, GetActorLocation());
-		
-		GetWorld()->GetTimerManager().SetTimer(timer, this, 
-			&AMainCharacterCPP::RecuperarInputs, hitMontage->GetPlayLength());
+		GameplayUI->UpdateLife();
 	}
 	
 	//Acceder a la UI y actualizar barra de vida
 	
-	GameplayUI->UpdateLife();
 }
 
 void AMainCharacterCPP::RecuperarInputs()
