@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "AudioManager_CPP.h"
+#include "Collectionable_CPP.h"
 #include "InputAction.h"
 #include "UI.h"
 #include "Camera/CameraComponent.h"
@@ -129,12 +130,22 @@ public:
 	void Jumping(const FInputActionValue& value);
 	void Climb(const FInputActionValue& value);
 	void ResetClimb();
-	void SetClimb();
+	void SetClimb(const FInputActionValue& value);
 	
 	UFUNCTION()
 	void OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, 
 		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
 		int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+	
+	UFUNCTION()
+	void OnClimbOverlapBegin(UPrimitiveComponent* OverlappedComponent, 
+		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
+		int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+	
+	UFUNCTION()
+	void OnClimbOverlapEnd(UPrimitiveComponent* OverlappedComponent, 
+		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
+		int OtherBodyIndex);
 	
 	void PunchCollider();
 	void FootCollider();
@@ -143,4 +154,6 @@ public:
 	
 	void TakeDamage(float damage);
 	void RecuperarInputs();
+	
+	void GetCollectionables(ACollectionable_CPP* tennisBall);
 };

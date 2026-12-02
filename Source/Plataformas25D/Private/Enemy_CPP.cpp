@@ -56,28 +56,32 @@ void AEnemy_CPP::BeginPlay()
 void AEnemy_CPP::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-
+	if (IsValid(player))
+	{
+		GEngine->AddOnScreenDebugMessage(1, 5.f, FColor::Red, TEXT("Player valid"));
+		if (PlayerDetected && !death && !IsPunching && !player->death)
+		{
+			GEngine->AddOnScreenDebugMessage(0, 5.f, FColor::Blue, TEXT("Dentro player detected"));
+			AAIController* aiController = Cast<AAIController>(GetController());
+			if (IsValid(aiController))
+			{
+				GEngine->AddOnScreenDebugMessage(2, 5.f, FColor::Green, TEXT("Move"));
+				aiController->MoveToActor(player, 80);
+			}
+		}
+	}
 }
 
 // Called to bind functionality to input
 void AEnemy_CPP::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
-
-	if (player->death == false && death == false && IsPunching == false && PlayerDetected == true)
-	{
-		AAIController* aiController = Cast<AAIController>(GetController());
-		if (IsValid(aiController))
-		{
-			aiController->MoveToActor(player, 100);
-		}
-	}
+	
 }
 
 void AEnemy_CPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green, TEXT("OnPunchBeginOverlap"));
 	player = Cast<AMainCharacterCPP>(OtherActor);
 	if (IsValid(player) && death == false)
 	{
@@ -89,24 +93,21 @@ void AEnemy_CPP::OnWatchPawn(APawn* Pawn)
 {
 	player = Cast<AMainCharacterCPP>(Pawn);
 	
-	if (!IsValid(player))
+	if (IsValid(player))
 	{
-		return;
+		PlayerDetected = true;
 	}
-	
-	PlayerDetected = true;
 }
 
 void AEnemy_CPP::OnTouchPawn(FAIRequestID aiID, EPathFollowingResult::Type result)
 {
 	if (result == EPathFollowingResult::Success)
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green, TEXT("Success"));
 		Attack();
 	}
 	else
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green, TEXT("No he llegado"));
+		
 	}
 }
 
@@ -162,10 +163,6 @@ void AEnemy_CPP::TakeDamage(float _damage, int _combo)
 	}
 }
 
-void AEnemy_CPP::FinishHit()
-{
-}
-
 void AEnemy_CPP::AttackColliderLeft()
 {
 	punchLeftCollider->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -181,4 +178,5 @@ void AEnemy_CPP::DesactivateCollider()
 	punchLeftCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	punchRightCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
+
 

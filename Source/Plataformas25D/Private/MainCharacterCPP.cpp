@@ -6,15 +6,14 @@
 #include <ThirdParty/ShaderConductor/ShaderConductor/External/DirectXShaderCompiler/include/dxc/DXIL/DxilConstants.h>
 
 #include "AudioManager_CPP.h"
+#include "ClimbPlataform_CPP.h"
 #include "Enemy_CPP.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
-#include "LocalizationDescriptor.h"
 #include "MyGameInstance.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "Kismet/GameplayStatics.h"
-#include "Rendering/RenderCommandPipes.h"
 
 class UEnhancedInputLocalPlayerSubsystem;
 // Sets default values
@@ -74,6 +73,10 @@ void AMainCharacterCPP::BeginPlay()
 		kneeCollider->OnComponentBeginOverlap.AddDynamic(this, &AMainCharacterCPP::OnPunchBeginOverlap);
 	}
 	
+	GetCapsuleComponent()->OnComponentBeginOverlap.AddDynamic(this, &AMainCharacterCPP::OnClimbOverlapBegin);
+	GetCapsuleComponent()->OnComponentEndOverlap.AddDynamic(this, &AMainCharacterCPP::OnClimbOverlapEnd);
+
+	
 	GameplayUI = CreateWidget<UUI>(playerController, UIClass);
 	
 	if (IsValid(GameplayUI))
@@ -124,17 +127,20 @@ void AMainCharacterCPP::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 
 void AMainCharacterCPP::Move(const FInputActionValue& value)
 {
-	
-	horizontal = value.Get<float>();
-	AddMovementInput(FVector(horizontal, 0, 0));
-	if (horizontal < 0)
+	if (inCombo == false && death == false)
 	{
-		GetMesh()->SetRelativeRotation(FRotator(0, 90, 0));
-	}
-	else
-	{
-		GetMesh()->SetRelativeRotation(FRotator(0, 270, 0));
+		horizontal = value.Get<float>();
+		AddMovementInput(FVector(horizontal, 0, 0));
 		
+		if (horizontal < 0)
+		{
+			GetMesh()->SetRelativeRotation(FRotator(0, 90, 0));
+		}
+		else
+		{
+			GetMesh()->SetRelativeRotation(FRotator(0, 270, 0));
+		
+		}
 	}
 }
 
@@ -252,11 +258,13 @@ void AMainCharacterCPP::Jumping(const FInputActionValue& value)
 void AMainCharacterCPP::Climb(const FInputActionValue& value)
 {
 	
-	if (onTrigger == true)
+	if (climbing == true)
 	{
-		GetMesh()->SetWorldRotation(FRotator(0, 180, 0));
-		AddMovementInput(FVector(0, 1, 0));
-			
+		if (onTrigger == true)
+		{
+			AddMovementInput(FVector(0, 0, 1), 0.5);
+			GetMesh()->SetWorldRotation(FRotator(0, 180, 0));
+		}
 	} 
 	else
 	{
@@ -270,21 +278,19 @@ void AMainCharacterCPP::ResetClimb()
 	GetMesh()->SetWorldRotation(FRotator(0, -90, 0));
 }
 
-void AMainCharacterCPP::SetClimb()
+void AMainCharacterCPP::SetClimb(const FInputActionValue& value)
 {
-	
 	if (onTrigger == true)
 	{
 		climbing = true;
-		GetCharacterMovement()->StopMovementImmediately();
-		GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+		UCharacterMovementComponent* Movement = GetCharacterMovement();
+		Movement->StopMovementImmediately();
+		Movement->SetMovementMode(MOVE_Flying);
 		
-		if (!IsValid(audioManager))
+		if (IsValid(audioManager))
 		{
-			return;
+			audioManager->PlaySound(climbSFX, GetActorLocation());
 		}
-		
-		audioManager->PlaySound(climbSFX, GetActorLocation());
 	}
 }
 
@@ -292,10 +298,35 @@ void AMainCharacterCPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedCompo
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	AEnemy_CPP* enemyController = Cast<AEnemy_CPP>(OtherActor);
+	
 	if (IsValid(enemyController))
 	{
 		enemyController->TakeDamage(damage, combo);
 	}
+}
+
+void AMainCharacterCPP::OnClimbOverlapBegin(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
+	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	AClimbPlataform_CPP* climbPlataform	= Cast<AClimbPlataform_CPP>(OtherActor);
+	if (IsValid(climbPlataform))
+	{
+		onTrigger = true;
+	}
+}
+
+void AMainCharacterCPP::OnClimbOverlapEnd(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
+	UPrimitiveComponent* OtherComponent, int OtherBodyIndex)
+{
+	AClimbPlataform_CPP* climbPlataform	= Cast<AClimbPlataform_CPP>(OtherActor);
+	if (IsValid(climbPlataform))
+	{
+		onTrigger = false;
+		climbing = false;
+		GetMesh()->SetWorldRotation(FRotator(0, 0, 0));
+		GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	}
+
 }
 
 void AMainCharacterCPP::PunchCollider()
@@ -382,6 +413,13 @@ void AMainCharacterCPP::RecuperarInputs()
 {
 	APlayerController* playerController = Cast<APlayerController>(Controller);
 	EnableInput(playerController);
+}
+
+void AMainCharacterCPP::GetCollectionables(ACollectionable_CPP* tennisBall)
+{
+	UMyGameInstance* GameInstance = Cast<UMyGameInstance>(GetGameInstance());
+	GameInstance->collectionable += 1;
+	GameplayUI->UpdateCollectionableText();
 }
 
 
