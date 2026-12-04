@@ -6,6 +6,7 @@
 #include "AIController.h"
 #include "INodeAndChannelMappings.h"
 #include "MainCharacterCPP.h"
+#include "Components/CapsuleComponent.h"
 
 // Sets default values
 AEnemy_CPP::AEnemy_CPP()
@@ -63,11 +64,12 @@ void AEnemy_CPP::Tick(float DeltaTime)
 		{
 			GEngine->AddOnScreenDebugMessage(0, 5.f, FColor::Blue, TEXT("Dentro player detected"));
 			AAIController* aiController = Cast<AAIController>(GetController());
-			if (IsValid(aiController))
+			if (!IsValid(aiController))
 			{
-				GEngine->AddOnScreenDebugMessage(2, 5.f, FColor::Green, TEXT("Move"));
-				aiController->MoveToActor(player, 80);
+				return;
 			}
+			GEngine->AddOnScreenDebugMessage(2, 5.f, FColor::Green, TEXT("Move"));
+			aiController->MoveToActor(player, 80);
 		}
 	}
 }
@@ -82,10 +84,10 @@ void AEnemy_CPP::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent
 void AEnemy_CPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	player = Cast<AMainCharacterCPP>(OtherActor);
-	if (IsValid(player) && death == false)
+	AMainCharacterCPP* _player = Cast<AMainCharacterCPP>(OtherActor);
+	if (IsValid(_player) && death == false)
 	{
-		player->TakeDamage(damage);
+		_player->TakeDamage(damage);
 	}
 }
 
@@ -104,10 +106,6 @@ void AEnemy_CPP::OnTouchPawn(FAIRequestID aiID, EPathFollowingResult::Type resul
 	if (result == EPathFollowingResult::Success)
 	{
 		Attack();
-	}
-	else
-	{
-		
 	}
 }
 
@@ -141,6 +139,7 @@ void AEnemy_CPP::TakeDamage(float _damage, int _combo)
 	if (life <= 0)
 	{
 		death = true;
+		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		PlayAnimMontage(deathMontage);
 	}
 	else

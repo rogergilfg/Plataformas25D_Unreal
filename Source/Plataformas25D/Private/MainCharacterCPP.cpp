@@ -287,6 +287,8 @@ void AMainCharacterCPP::SetClimb(const FInputActionValue& value)
 		Movement->StopMovementImmediately();
 		Movement->SetMovementMode(MOVE_Flying);
 		
+		PlayAnimMontage(climbMontage);
+		
 		if (IsValid(audioManager))
 		{
 			audioManager->PlaySound(climbSFX, GetActorLocation());
@@ -382,6 +384,7 @@ void AMainCharacterCPP::TakeDamage(float _damage)
 				{
 					//muerte
 					death=true;
+					GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 					PlayAnimMontage(deathMontage);
 		
 					//UI de GameOver
@@ -392,7 +395,7 @@ void AMainCharacterCPP::TakeDamage(float _damage)
 					PlayAnimMontage(hitMontage);
 		
 					GetWorld()->GetTimerManager().SetTimer(timer, this, 
-						&AMainCharacterCPP::RecuperarInputs, hitMontage->GetPlayLength());
+						&AMainCharacterCPP::RecuperarInputs, 1.21f);
 		
 					if (IsValid(audioManager))
 					{

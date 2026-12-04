@@ -92,6 +92,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = Animations)
 	UAnimMontage* deathMontage;
 	
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* climbMontage;
+	
 	UPROPERTY(EditAnywhere, Category = UI)
 	TSubclassOf<UUI> UIClass; //Esto coge una clase
 	
