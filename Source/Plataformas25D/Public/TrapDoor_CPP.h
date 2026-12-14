@@ -3,6 +3,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/BoxComponent.h"
+#include "Components/TimelineComponent.h"
 #include "GameFramework/Actor.h"
 #include "TrapDoor_CPP.generated.h"
 
@@ -20,7 +22,29 @@ protected:
 	virtual void BeginPlay() override;
 
 public:	
+	UPROPERTY()
+	UTimelineComponent* timeLine;
+	
+	UPROPERTY(EditAnywhere, Category = Timeline)
+	UCurveFloat* timelineCurve;
+	
+	UPROPERTY(EditAnywhere, Category = Object)
+	USceneComponent* root;
+	
+	UPROPERTY(EditAnywhere, Category = Object)
+	UStaticMeshComponent* trapDoor;
+	
+	UPROPERTY(EditAnywhere, Category = Object)
+	UBoxComponent* doorCollider;
+	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
-
+	
+	UFUNCTION()
+	void OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, 
+		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
+		int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+	
+	UFUNCTION()
+	void TimelineProgress(float Progress);
 };

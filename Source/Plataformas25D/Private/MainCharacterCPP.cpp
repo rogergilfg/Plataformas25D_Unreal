@@ -6,6 +6,7 @@
 #include <ThirdParty/ShaderConductor/ShaderConductor/External/DirectXShaderCompiler/include/dxc/DXIL/DxilConstants.h>
 
 #include "AudioManager_CPP.h"
+#include "Boss_CPP.h"
 #include "ClimbPlataform_CPP.h"
 #include "Enemy_CPP.h"
 #include "EnhancedInputComponent.h"
@@ -304,6 +305,13 @@ void AMainCharacterCPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedCompo
 	if (IsValid(enemyController))
 	{
 		enemyController->TakeDamage(damage, combo);
+	}
+	
+	ABoss_CPP* boss = Cast<ABoss_CPP>(OtherActor);
+	
+	if (IsValid(boss))
+	{
+		boss->TakeDamage(damage);
 	}
 }
 
