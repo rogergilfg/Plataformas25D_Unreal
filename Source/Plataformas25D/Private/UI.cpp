@@ -17,8 +17,6 @@ void UUI::UpdateLife()
 	float percent = gameInstance->life/gameInstance->maxLife;
 	
 	LifeBar->SetPercent(percent);
-	
-	GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Red, "Gameplay valid");
 }
 
 void UUI::UpdateCollectionableText()
@@ -31,4 +29,12 @@ void UUI::UpdateCollectionableText()
 	}
 	
 	CollectionableText->SetText(FText::AsNumber(gameInstance->collectionable));
+}
+
+void UUI::UpdateHeavyBar(float _percent)
+{
+	if (IsValid(HeavyBar))
+	{
+		HeavyBar->SetPercent(_percent);
+	}
 }

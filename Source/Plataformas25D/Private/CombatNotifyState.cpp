@@ -13,9 +13,18 @@ void UCombatNotifyState::NotifyBegin(USkeletalMeshComponent* MeshComp, UAnimSequ
 	AMainCharacterCPP* myCharacter = Cast<AMainCharacterCPP>(MeshComp->GetOwner());
 	if (IsValid(myCharacter))
 	{
-		myCharacter->PunchCollider();
-		myCharacter->FootCollider();
-		myCharacter->KneeCollider();
+		myCharacter->PlayAttackSound();
+		
+		if (myCharacter->heavyAttacking == true)
+		{
+			myCharacter->FootCollider();
+		}
+		else
+		{
+			myCharacter->PunchCollider();
+			myCharacter->FootCollider();
+			myCharacter->KneeCollider();
+		}
 	}
 }
 

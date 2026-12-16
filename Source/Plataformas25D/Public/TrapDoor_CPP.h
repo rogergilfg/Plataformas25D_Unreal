@@ -41,10 +41,10 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	
 	UFUNCTION()
-	void OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, 
+	void OnBeginOverlap(UPrimitiveComponent* OverlappedComponent,
 		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
 		int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
-	
+		
 	UFUNCTION()
 	void TimelineProgress(float Progress);
 };

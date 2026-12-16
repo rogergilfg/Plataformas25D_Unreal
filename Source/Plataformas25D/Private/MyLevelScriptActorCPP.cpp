@@ -4,6 +4,8 @@
 #include "MyLevelScriptActorCPP.h"
 
 #include "EngineUtils.h"
+#include "MainCharacterCPP.h"
+#include "Kismet/GameplayStatics.h"
 
 void AMyLevelScriptActorCPP::BeginPlay()
 {
@@ -29,6 +31,15 @@ void AMyLevelScriptActorCPP::Win(UPrimitiveComponent* OverlappedComponent, AActo
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	//El player ha llegado a la meta y ha superado el nivel
+	AMainCharacterCPP* player = Cast<AMainCharacterCPP>(OtherActor);
+	
+	if (!IsValid(player) || levelCompleted == true)
+	{
+		return;
+	}
+	
+	levelCompleted = true;
+	UGameplayStatics::OpenLevel(this, nextLevel);
 }
 
 

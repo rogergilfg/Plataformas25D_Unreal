@@ -17,28 +17,25 @@ UCLASS()
 class PLATAFORMAS25D_API ABoss_CPP : public ACharacter
 {
 	GENERATED_BODY()
-
+	
 public:
 	// Sets default values for this character's properties
 	ABoss_CPP();
-
+	
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
-
+	
 public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	bool death;
 	
 	UPROPERTY(EditAnywhere, Category = Stats)
 	float life = 100;
-	//Cuando la vida baja hasta aqui, saca la escoba
 	UPROPERTY(EditAnywhere, Category = Stats)
 	float lifeModeBoss = 30;
-	//Lo que quita con la mano
 	UPROPERTY(EditAnywhere, Category = Stats)
 	float damage = 3;
-	//Lo que quita con la escoba
 	UPROPERTY(EditAnywhere, Category = Stats)
 	float bossDamage = 8;
 	
@@ -46,12 +43,14 @@ public:
 	bool OnHit;
 	bool IsPunching;
 	bool PlayerDetected;
-	bool ModeBoss; //Segunda fase, con la escoba en la mano
-	bool OnTransition; //Esta sacando la escoba
+	bool ModeBoss;
+	bool OnTransition;
+	bool PlayerHit;
 	
 	FTimerHandle PunchTimer;
 	FTimerHandle HitTimer;
 	FTimerHandle TransitionTimer;
+	FTimerHandle WinTimer;
 	
 	UPROPERTY()
 	AMainCharacterCPP* player;
@@ -79,9 +78,13 @@ public:
 	
 	UPROPERTY(EditAnywhere, Category = Audio)
 	USoundBase* hitSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* screamSFX;
 	
 	UPROPERTY(EditAnywhere, Category = UI)
 	TSubclassOf<UUserWidget> winClass;
+	UPROPERTY(EditAnywhere, Category = UI)
+	float winDelay = 2;
 	
 	UAudioManager_CPP* audioManager;
 	
@@ -89,15 +92,15 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	
 	UFUNCTION()
-	void OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, 
+	void OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent,
 		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
 		int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
-	
+		
 	UFUNCTION()
-	void OnEscobaBeginOverlap(UPrimitiveComponent* OverlappedComponent, 
+	void OnEscobaBeginOverlap(UPrimitiveComponent* OverlappedComponent,
 		AActor* OtherActor, UPrimitiveComponent* OtherComponent,
 		int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
-	
+		
 	UFUNCTION()
 	void OnWatchPawn(APawn* Pawn);
 	
@@ -110,11 +113,11 @@ public:
 	void TakeDamage(float _damage);
 	void FinishHit();
 	void Die();
+	void ShowWin();
 	
 	void StartTransition();
 	void FinishTransition();
 	
-	//Estas las llaman los notifies de las animaciones, desde BossAnimInstanceCPP
 	void AttackColliderRight();
 	void AttackColliderEscoba();
 	void DesactivateColliders();

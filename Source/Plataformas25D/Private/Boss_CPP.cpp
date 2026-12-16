@@ -19,7 +19,6 @@ ABoss_CPP::ABoss_CPP()
 	escobaMano = CreateDefaultSubobject<UStaticMeshComponent>("escobaMano");
 	escobaCollider = CreateDefaultSubobject<USphereComponent>("escobaCollider");
 	
-	//Los valores son los mismos que tenia el BossBlueprint
 	pawnSensing->SightRadius = 5000;
 	pawnSensing->SetPeripheralVisionAngle(78);
 	GetCharacterMovement()->MaxWalkSpeed = 800;
@@ -29,19 +28,16 @@ ABoss_CPP::ABoss_CPP()
 	GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
 	GetMesh()->SetRelativeScale3D(FVector(1.5f));
 	
-	//Mano derecha
 	punchRightCollider->SetupAttachment(GetMesh(), "RightHand");
 	punchRightCollider->SetRelativeLocation(FVector(0, -13, 2));
 	punchRightCollider->SetSphereRadius(20);
 	
-	//Escoba guardada en la cintura, se ve desde el principio
 	escobaCintura->SetupAttachment(GetMesh(), "Spine");
 	escobaCintura->SetRelativeLocation(FVector(26.6f, 15.1f, -21.2f));
 	escobaCintura->SetRelativeRotation(FRotator(31.2f, 63.4f, 5.8f));
 	escobaCintura->SetRelativeScale3D(FVector(0.16f));
 	escobaCintura->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	
-	//Escoba en la mano, escondida hasta la segunda fase
 	escobaMano->SetupAttachment(GetMesh(), "RightHand");
 	escobaMano->SetRelativeLocation(FVector(14.9f, -17.5f, -1.6f));
 	escobaMano->SetRelativeRotation(FRotator(31.2f, 63.4f, 65.8f));
@@ -90,7 +86,6 @@ void ABoss_CPP::Tick(float DeltaTime)
 			{
 				return;
 			}
-			//El false es el Stop On Overlap, para que se acerque lo suficiente y el golpe llegue
 			aiController->MoveToActor(player, 110, false);
 		}
 	}
@@ -100,8 +95,11 @@ void ABoss_CPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, AA
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	AMainCharacterCPP* _player = Cast<AMainCharacterCPP>(OtherActor);
-	if (IsValid(_player) && death == false)
+	
+	if (IsValid(_player) && death == false && PlayerHit == false
+		&& OtherComponent == _player->GetCapsuleComponent())
 	{
+		PlayerHit = true;
 		_player->TakeDamage(damage);
 	}
 }
@@ -110,8 +108,11 @@ void ABoss_CPP::OnEscobaBeginOverlap(UPrimitiveComponent* OverlappedComponent, A
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	AMainCharacterCPP* _player = Cast<AMainCharacterCPP>(OtherActor);
-	if (IsValid(_player) && death == false)
+	
+	if (IsValid(_player) && death == false && PlayerHit == false
+		&& OtherComponent == _player->GetCapsuleComponent())
 	{
+		PlayerHit = true;
 		_player->TakeDamage(bossDamage);
 	}
 }
@@ -140,16 +141,19 @@ void ABoss_CPP::Attack()
 	{
 		IsPunching = true;
 		
-		//En la segunda fase ataca con la escoba
 		UAnimMontage* animMontage = punching;
 		if (ModeBoss == true)
 		{
 			animMontage = punchingEscoba;
 		}
 		
-		//PlayAnimMontage devuelve lo que dura la animacion
 		float duration = PlayAnimMontage(animMontage);
 		GetWorld()->GetTimerManager().SetTimer(PunchTimer, this, &ABoss_CPP::FinishAttack, duration + 0.1f);
+		
+		if (IsValid(audioManager))
+		{
+			audioManager->PlaySound(screamSFX, GetActorLocation());
+		}
 	}
 }
 
@@ -160,7 +164,6 @@ void ABoss_CPP::FinishAttack()
 
 void ABoss_CPP::TakeDamage(float _damage)
 {
-	//Mientras saca la escoba no se le puede pegar
 	if (death == true || OnTransition == true)
 	{
 		return;
@@ -169,7 +172,11 @@ void ABoss_CPP::TakeDamage(float _damage)
 	OnHit = true;
 	life = life - _damage;
 	
-	//El golpe corta su ataque, asi que se apagan sus colliders
+	if (IsValid(audioManager))
+	{
+		audioManager->PlaySound(hitSFX, GetActorLocation());
+	}
+	
 	DesactivateColliders();
 	
 	if (life <= 0)
@@ -184,12 +191,6 @@ void ABoss_CPP::TakeDamage(float _damage)
 	{
 		float duration = PlayAnimMontage(hit);
 		
-		if (IsValid(audioManager))
-		{
-			audioManager->PlaySound(hitSFX, GetActorLocation());
-		}
-		
-		//Si ya estaba contando no se reinicia, para que no se quede bloqueado si le pegan seguido
 		if (!GetWorld()->GetTimerManager().IsTimerActive(HitTimer))
 		{
 			GetWorld()->GetTimerManager().SetTimer(HitTimer, this, &ABoss_CPP::FinishHit, duration + 0.1f);
@@ -207,7 +208,6 @@ void ABoss_CPP::StartTransition()
 	ModeBoss = true;
 	OnTransition = true;
 	
-	//Se queda quieto mientras saca la escoba
 	AAIController* aiController = Cast<AAIController>(GetController());
 	if (IsValid(aiController))
 	{
@@ -220,7 +220,6 @@ void ABoss_CPP::StartTransition()
 
 void ABoss_CPP::FinishTransition()
 {
-	//Empieza la segunda fase con toda la vida
 	life = maxLife;
 	OnTransition = false;
 	OnHit = false;
@@ -228,7 +227,6 @@ void ABoss_CPP::FinishTransition()
 
 void ABoss_CPP::Die()
 {
-	//La animacion de muerte la pone el Animation Blueprint con la variable death
 	death = true;
 	StopAnimMontage();
 	
@@ -238,13 +236,20 @@ void ABoss_CPP::Die()
 		aiController->StopMovement();
 	}
 	
-	//Pantalla de victoria
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GetCharacterMovement()->DisableMovement();
+	DesactivateColliders();
+	
+	GetWorld()->GetTimerManager().SetTimer(WinTimer, this, &ABoss_CPP::ShowWin, winDelay);
+}
+
+void ABoss_CPP::ShowWin()
+{
 	APlayerController* playerController = GetWorld()->GetFirstPlayerController();
 	if (IsValid(playerController) && IsValid(winClass))
 	{
 		UUserWidget* winUI = CreateWidget<UUserWidget>(playerController, winClass);
 		winUI->AddToViewport();
-		playerController->bShowMouseCursor = true;
 	}
 }
 
@@ -262,6 +267,8 @@ void ABoss_CPP::DesactivateColliders()
 {
 	punchRightCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	escobaCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	
+	PlayerHit = false;
 }
 
 void ABoss_CPP::CambiarEscoba()

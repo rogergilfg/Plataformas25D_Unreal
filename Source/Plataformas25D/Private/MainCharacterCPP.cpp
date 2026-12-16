@@ -12,9 +12,12 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "MyGameInstance.h"
+#include "MyLevelScriptActorCPP.h"
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 
 class UEnhancedInputLocalPlayerSubsystem;
 // Sets default values
@@ -48,6 +51,29 @@ AMainCharacterCPP::AMainCharacterCPP()
 void AMainCharacterCPP::BeginPlay()
 {
 	Super::BeginPlay();
+	
+	DesactivateColliders();
+	
+	audioManager = GetGameInstance()->GetSubsystem<UAudioManager_CPP>();
+	
+	USoundBase* music = musicSFX;
+	AMyLevelScriptActorCPP* levelScript = Cast<AMyLevelScriptActorCPP>(GetWorld()->GetLevelScriptActor());
+	if (IsValid(levelScript) && levelScript->musicSFX != nullptr)
+	{
+		music = levelScript->musicSFX;
+	}
+	
+	if (IsValid(audioManager) && music != nullptr)
+	{
+		audioManager->PlayMusic(music);
+	}
+	
+	UMyGameInstance* gameInstance = Cast<UMyGameInstance>(GetGameInstance());
+	if (IsValid(gameInstance))
+	{
+		collectionableStart = gameInstance->collectionable;
+	}
+	
 	APlayerController* playerController = Cast<APlayerController>(Controller);
 	if (!IsValid(playerController))
 	{
@@ -64,8 +90,6 @@ void AMainCharacterCPP::BeginPlay()
 	subsystem->AddMappingContext(mappingContext, 0);
 	
 	//UE_Log(LogTemp, Log), TEXT("Aura")); Imprimir en el Log de Unreal
-	
-	GEngine->AddOnScreenDebugMessage(-1, 10.0f, FColor::Orange, TEXT("Hola nena que tal"));
 	
 	if (IsValid(punchRightCollider) && IsValid(kickCollider) && IsValid(kneeCollider))
 	{
@@ -95,6 +119,28 @@ void AMainCharacterCPP::BeginPlay()
 void AMainCharacterCPP::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	
+	if (IsValid(GameplayUI))
+	{
+		float heavyPercent = 1;
+		
+		if (heavyReady == false)
+		{
+			heavyPercent = GetWorld()->GetTimerManager().GetTimerElapsed(heavyTimer) / heavyCooldown;
+		}
+		
+		GameplayUI->UpdateHeavyBar(heavyPercent);
+	}
+	
+	if (!GetCharacterMovement()->IsFalling() || GetVelocity().Z >= 0)
+	{
+		fallStartZ = GetActorLocation().Z;
+	}
+	else if (fallSoundPlayed == false && climbing == false && fallStartZ - GetActorLocation().Z > fallSoundHeight)
+	{
+		fallSoundPlayed = true;
+		fallSound = UGameplayStatics::SpawnSoundAttached(fallSFX, GetRootComponent());
+	}
 
 }
 
@@ -114,6 +160,7 @@ void AMainCharacterCPP::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	enhancedInput->BindAction(moveAction, ETriggerEvent::Completed, this, &AMainCharacterCPP::StopMovement);
 	enhancedInput->BindAction(pauseAction, ETriggerEvent::Started, this, &AMainCharacterCPP::Pause);
 	enhancedInput->BindAction(punchAction, ETriggerEvent::Started, this, &AMainCharacterCPP::Punch);
+	enhancedInput->BindAction(heavyAttackAction, ETriggerEvent::Started, this, &AMainCharacterCPP::HeavyAttack);
 	
 	enhancedInput->BindAction(jumpAction, ETriggerEvent::Started, this, &AMainCharacterCPP::Jumping);
 	enhancedInput->BindAction(jumpAction, ETriggerEvent::Completed, this, &AMainCharacterCPP::StopJumping);
@@ -128,7 +175,7 @@ void AMainCharacterCPP::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 
 void AMainCharacterCPP::Move(const FInputActionValue& value)
 {
-	if (inCombo == false && death == false)
+	if (inCombo == false && heavyAttacking == false && death == false)
 	{
 		horizontal = value.Get<float>();
 		AddMovementInput(FVector(horizontal, 0, 0));
@@ -152,12 +199,71 @@ void AMainCharacterCPP::StopMovement()
 
 void AMainCharacterCPP::Pause(const FInputActionValue& value)
 {
+	if (death == true)
+	{
+		return;
+	}
+	
+	if (IsValid(pauseUI))
+	{
+		ResumeGame();
+		return;
+	}
+	
+	if (UGameplayStatics::IsGamePaused(this) || !IsValid(pauseClass))
+	{
+		return;
+	}
+	
+	APlayerController* playerController = Cast<APlayerController>(Controller);
+	if (!IsValid(playerController))
+	{
+		return;
+	}
+	
+	pauseUI = CreateWidget<UUserWidget>(playerController, pauseClass);
+	pauseUI->AddToViewport();
+	
+	if (IsValid(GameplayUI))
+	{
+		GameplayUI->SetVisibility(ESlateVisibility::Hidden);
+	}
+	
+	UGameplayStatics::SetGamePaused(this, true);
+	
+	FInputModeGameAndUI inputMode;
+	inputMode.SetHideCursorDuringCapture(false);
+	playerController->SetInputMode(inputMode);
+	playerController->bShowMouseCursor = true;
+}
+
+void AMainCharacterCPP::ResumeGame()
+{
+	if (IsValid(pauseUI))
+	{
+		pauseUI->RemoveFromParent();
+		pauseUI = nullptr;
+	}
+	
+	if (IsValid(GameplayUI))
+	{
+		GameplayUI->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	}
+	
+	UGameplayStatics::SetGamePaused(this, false);
+	
+	APlayerController* playerController = Cast<APlayerController>(Controller);
+	if (IsValid(playerController))
+	{
+		playerController->SetInputMode(FInputModeGameOnly());
+		playerController->bShowMouseCursor = false;
+	}
 }
 
 void AMainCharacterCPP::Punch(const FInputActionValue& value)
 {
 	
-	if (jumping == true || death == true)
+	if (jumping == true || death == true || heavyAttacking == true)
 	{
 		return;
 	}
@@ -232,15 +338,52 @@ void AMainCharacterCPP::StartCombo(int _step)
 }
 
 
+void AMainCharacterCPP::HeavyAttack(const FInputActionValue& value)
+{
+	if (heavyReady == false || heavyAttacking == true || inCombo == true
+		|| jumping == true || death == true || climbing == true || heavyAttackMontage == nullptr)
+	{
+		return;
+	}
+	
+	heavyAttacking = true;
+	horizontal = 0;
+	PlayAnimMontage(heavyAttackMontage);
+	
+	if (heavyCooldown > 0)
+	{
+		heavyReady = false;
+		GetWorld()->GetTimerManager().SetTimer(heavyTimer, this, &AMainCharacterCPP::ResetHeavyAttack, heavyCooldown);
+	}
+	
+	UAnimInstance* animInstance = GetMesh()->GetAnimInstance();
+	if (animInstance == nullptr)
+	{
+		return;
+	}
+	
+	FOnMontageEnded endDelegate;
+	endDelegate.BindUObject(this, &AMainCharacterCPP::FinishHeavyAttack);
+	animInstance->Montage_SetEndDelegate(endDelegate, heavyAttackMontage);
+}
+
+void AMainCharacterCPP::FinishHeavyAttack(UAnimMontage* animMontage, bool interrupted)
+{
+	heavyAttacking = false;
+}
+
+void AMainCharacterCPP::ResetHeavyAttack()
+{
+	heavyReady = true;
+}
+
 void AMainCharacterCPP::Jumping(const FInputActionValue& value)
 {
 	
-	if (combo<1 && !GetCharacterMovement()->IsFalling())
+	if (combo<1 && heavyAttacking == false && !GetCharacterMovement()->IsFalling())
 	{
 		Jump();
 		jumping = false;
-		GEngine->AddOnScreenDebugMessage(-1, 10.0f, 
-			FColor::Yellow, TEXT("Jumping"));
 		
 		if (!IsValid(audioManager))
 		{
@@ -276,6 +419,7 @@ void AMainCharacterCPP::Climb(const FInputActionValue& value)
 void AMainCharacterCPP::ResetClimb()
 {
 	climbing = false;
+	GetWorld()->GetTimerManager().ClearTimer(climbSoundTimer);
 	GetMesh()->SetWorldRotation(FRotator(0, -90, 0));
 }
 
@@ -284,34 +428,54 @@ void AMainCharacterCPP::SetClimb(const FInputActionValue& value)
 	if (onTrigger == true)
 	{
 		climbing = true;
+		
+		StopFallSound();
+		
 		UCharacterMovementComponent* Movement = GetCharacterMovement();
 		Movement->StopMovementImmediately();
 		Movement->SetMovementMode(MOVE_Flying);
 		
 		PlayAnimMontage(climbMontage);
 		
-		if (IsValid(audioManager))
-		{
-			audioManager->PlaySound(climbSFX, GetActorLocation());
-		}
+		PlayClimbSound();
+		GetWorld()->GetTimerManager().SetTimer(climbSoundTimer, this, &AMainCharacterCPP::PlayClimbSound,
+			climbSoundInterval, true);
 	}
 }
 
 void AMainCharacterCPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
+	if (!IsValid(OtherActor) || OtherComponent != OtherActor->GetRootComponent())
+	{
+		return;
+	}
+	
+	if (hitActors.Contains(OtherActor))
+	{
+		return;
+	}
+	
+	float hitDamage = damage;
+	if (heavyAttacking == true)
+	{
+		hitDamage = heavyDamage;
+	}
+	
 	AEnemy_CPP* enemyController = Cast<AEnemy_CPP>(OtherActor);
 	
 	if (IsValid(enemyController))
 	{
-		enemyController->TakeDamage(damage, combo);
+		hitActors.Add(OtherActor);
+		enemyController->TakeDamage(hitDamage, combo);
 	}
 	
 	ABoss_CPP* boss = Cast<ABoss_CPP>(OtherActor);
 	
 	if (IsValid(boss))
 	{
-		boss->TakeDamage(damage);
+		hitActors.Add(OtherActor);
+		boss->TakeDamage(hitDamage);
 	}
 }
 
@@ -333,6 +497,7 @@ void AMainCharacterCPP::OnClimbOverlapEnd(UPrimitiveComponent* OverlappedCompone
 	{
 		onTrigger = false;
 		climbing = false;
+		GetWorld()->GetTimerManager().ClearTimer(climbSoundTimer);
 		GetMesh()->SetWorldRotation(FRotator(0, 0, 0));
 		GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 	}
@@ -359,19 +524,29 @@ void AMainCharacterCPP::DesactivateColliders()
 	punchRightCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	kickCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	kneeCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	
+	hitActors.Empty();
+}
+
+void AMainCharacterCPP::PlayAttackSound()
+{
+	if (IsValid(audioManager))
+	{
+		audioManager->PlaySound(attackSFX, GetActorLocation());
+	}
 }
 
 void AMainCharacterCPP::TakeDamage(float _damage)
 {
-	UMyGameInstance* myGameInstance = Cast<UMyGameInstance>(GetGameInstance());
+	if (death == true)
+	{
+		return;
+	}
 	
-	GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Yellow, "Metodo valid");
-
+	UMyGameInstance* myGameInstance = Cast<UMyGameInstance>(GetGameInstance());
 	
 	if (IsValid(myGameInstance))
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Yellow, "Instance valid");
-		
 		myGameInstance->life-=_damage;
 	
 		APlayerController* playerController = Cast<APlayerController>(Controller);
@@ -380,22 +555,42 @@ void AMainCharacterCPP::TakeDamage(float _damage)
 		{
 			DisableInput(playerController);
 			
-			GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Yellow, "Controller valid");
-			
 			combo = 0;
 			
 			if (IsValid(GameplayUI))
 			{
-				GEngine->AddOnScreenDebugMessage(-1, 3, FColor::Yellow, "Gameplay valid");
-				
 				if (myGameInstance->life<=0)
 				{
 					//muerte
 					death=true;
-					GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+					
+					if (GetCharacterMovement()->IsMovingOnGround())
+					{
+						GetCharacterMovement()->DisableMovement();
+					}
+					else
+					{
+						GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+					}
+					
+					DesactivateColliders();
 					PlayAnimMontage(deathMontage);
+					
+					if (IsValid(audioManager))
+					{
+						audioManager->PlaySound(deathSFX, GetActorLocation());
+					}
 		
-					//UI de GameOver
+					if (IsValid(deathMontage))
+					{
+						GetWorld()->GetTimerManager().SetTimer(deathTimer, this, &AMainCharacterCPP::FinishDeath,
+							deathMontage->GetPlayLength() - deathMontage->BlendOut.GetBlendTime());
+					}
+					else
+					{
+						FinishDeath();
+					}
 				}
 				else
 				{
@@ -415,9 +610,54 @@ void AMainCharacterCPP::TakeDamage(float _damage)
 		
 		GameplayUI->UpdateLife();
 	}
+}
+
+void AMainCharacterCPP::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
 	
-	//Acceder a la UI y actualizar barra de vida
+	jumping = false;
+
+	StopFallSound();
+
+	if (IsValid(audioManager))
+	{
+		audioManager->PlaySound(landSFX, GetActorLocation());
+	}
 	
+	if (death == true)
+	{
+		GetCharacterMovement()->DisableMovement();
+	}
+}
+
+void AMainCharacterCPP::FinishDeath()
+{
+	GetMesh()->bPauseAnims = true;
+	
+	APlayerController* playerController = Cast<APlayerController>(Controller);
+	if (IsValid(playerController) && IsValid(deathClass))
+	{
+		UUserWidget* deathUI = CreateWidget<UUserWidget>(playerController, deathClass);
+		deathUI->AddToViewport();
+	}
+}
+
+void AMainCharacterCPP::PlayClimbSound()
+{
+	if (IsValid(audioManager))
+	{
+		audioManager->PlaySound(climbSFX, GetActorLocation());
+	}
+}
+
+void AMainCharacterCPP::StopFallSound()
+{
+	if (IsValid(fallSound))
+	{
+		fallSound->Stop();
+	}
+	fallSoundPlayed = false;
 }
 
 void AMainCharacterCPP::RecuperarInputs()
@@ -433,4 +673,20 @@ void AMainCharacterCPP::GetCollectionables(ACollectionable_CPP* tennisBall)
 	GameplayUI->UpdateCollectionableText();
 }
 
+void AMainCharacterCPP::GetHealth(float _cura)
+{
+	UMyGameInstance* GameInstance = Cast<UMyGameInstance>(GetGameInstance());
+	
+	if (!IsValid(GameInstance))
+	{
+		return;
+	}
+	
+	GameInstance->life = FMath::Min(GameInstance->life + _cura, GameInstance->maxLife);
+	
+	if (IsValid(GameplayUI))
+	{
+		GameplayUI->UpdateLife();
+	}
+}
 

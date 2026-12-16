@@ -19,6 +19,8 @@ ACollectionable_CPP::ACollectionable_CPP()
 void ACollectionable_CPP::BeginPlay()
 {
 	Super::BeginPlay();
+	audioManager = GetGameInstance()->GetSubsystem<UAudioManager_CPP>();
+	
 	if (IsValid(tennisBall))
 	{
 		tennisBall->OnComponentBeginOverlap.AddDynamic(this, &ACollectionable_CPP::OnBeginOverlap);
@@ -39,6 +41,12 @@ void ACollectionable_CPP::OnBeginOverlap(UPrimitiveComponent* OverlappedComponen
 	if (IsValid(player))
 	{
 		player->GetCollectionables(this);
+		
+		if (IsValid(audioManager))
+		{
+			audioManager->PlaySound(collectSFX, GetActorLocation());
+		}
+		
 		Destroy();
 	}
 }

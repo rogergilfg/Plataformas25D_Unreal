@@ -7,6 +7,7 @@
 #include "INodeAndChannelMappings.h"
 #include "MainCharacterCPP.h"
 #include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 // Sets default values
 AEnemy_CPP::AEnemy_CPP()
@@ -36,6 +37,8 @@ AEnemy_CPP::AEnemy_CPP()
 void AEnemy_CPP::BeginPlay()
 {
 	Super::BeginPlay();
+	audioManager = GetGameInstance()->GetSubsystem<UAudioManager_CPP>();
+	
 	pawnSensing->OnSeePawn.AddDynamic(this, &AEnemy_CPP::OnWatchPawn);
 	
 	if (IsValid(punchLeftCollider) && IsValid(punchRightCollider))
@@ -59,17 +62,14 @@ void AEnemy_CPP::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	if (IsValid(player))
 	{
-		GEngine->AddOnScreenDebugMessage(1, 5.f, FColor::Red, TEXT("Player valid"));
 		if (PlayerDetected && !death && !IsPunching && !player->death)
 		{
-			GEngine->AddOnScreenDebugMessage(0, 5.f, FColor::Blue, TEXT("Dentro player detected"));
 			AAIController* aiController = Cast<AAIController>(GetController());
 			if (!IsValid(aiController))
 			{
 				return;
 			}
-			GEngine->AddOnScreenDebugMessage(2, 5.f, FColor::Green, TEXT("Move"));
-			aiController->MoveToActor(player, 80);
+			aiController->MoveToActor(player, stopDistance, false);
 		}
 	}
 }
@@ -85,8 +85,11 @@ void AEnemy_CPP::OnPunchBeginOverlap(UPrimitiveComponent* OverlappedComponent, A
 	UPrimitiveComponent* OtherComponent, int OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	AMainCharacterCPP* _player = Cast<AMainCharacterCPP>(OtherActor);
-	if (IsValid(_player) && death == false)
+	
+	if (IsValid(_player) && death == false && PlayerHit == false
+		&& OtherComponent == _player->GetCapsuleComponent())
 	{
+		PlayerHit = true;
 		_player->TakeDamage(damage);
 	}
 }
@@ -136,11 +139,24 @@ void AEnemy_CPP::TakeDamage(float _damage, int _combo)
 	
 	life = life - _damage;
 	
+	if (IsValid(audioManager))
+	{
+		audioManager->PlaySound(hitSFX, GetActorLocation());
+	}
+	
 	if (life <= 0)
 	{
 		death = true;
 		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		GetCharacterMovement()->DisableMovement();
+		DesactivateCollider();
 		PlayAnimMontage(deathMontage);
+		
+		if (IsValid(deathMontage))
+		{
+			GetWorld()->GetTimerManager().SetTimer(DeathTimer, this, &AEnemy_CPP::FinishDeath,
+				deathMontage->GetPlayLength() - deathMontage->BlendOut.GetBlendTime());
+		}
 	}
 	else
 	{
@@ -151,11 +167,6 @@ void AEnemy_CPP::TakeDamage(float _damage, int _combo)
 			else
 			{
 				PlayAnimMontage(hit);
-			
-				if (IsValid(audioManager))
-				{
-					audioManager->PlaySound(hitSFX, GetActorLocation());
-				}
 			
 				OnHit = false;
 			}
@@ -176,6 +187,13 @@ void AEnemy_CPP::DesactivateCollider()
 {
 	punchLeftCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	punchRightCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	
+	PlayerHit = false;
+}
+
+void AEnemy_CPP::FinishDeath()
+{
+	GetMesh()->bPauseAnims = true;
 }
 
 

@@ -13,6 +13,7 @@
 #include "MainCharacterCPP.generated.h"
 
 class UInputMappingContext;
+class UAudioComponent;
 class UAnimMontage;
 struct FInputActionValue;
 
@@ -41,12 +42,28 @@ public:
 	bool onTrigger;
 	bool inCombo;
 	
+	UPROPERTY()
+	TArray<AActor*> hitActors;
+	
 	FTimerHandle timer;
 	FTimerHandle timerLife;
 	FTimerHandle timerCollectionables;
+	FTimerHandle deathTimer;
+	FTimerHandle climbSoundTimer;
+	
+	int collectionableStart;
 
 	UPROPERTY(EditAnywhere, Category = Stats)
 	float damage;
+	
+	UPROPERTY(EditAnywhere, Category = HeavyAttack)
+	float heavyDamage = 10;
+	UPROPERTY(EditAnywhere, Category = HeavyAttack)
+	float heavyCooldown = 5;
+	
+	bool heavyAttacking;
+	bool heavyReady = true;
+	FTimerHandle heavyTimer;
 	
 	UPROPERTY(EditAnywhere, Category = Components)
 	UCameraComponent* camera;
@@ -77,6 +94,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = Input)
 	UInputAction* climbAction;
 	
+	UPROPERTY(EditAnywhere, Category = Input)
+	UInputAction* heavyAttackAction;
+	
 	UPROPERTY(EditAnywhere, Category = Animations)
 	UAnimMontage* punch1Montage;
 	
@@ -85,6 +105,9 @@ public:
 	
 	UPROPERTY(EditAnywhere, Category = Animations)
 	UAnimMontage* combo1Montage;
+	
+	UPROPERTY(EditAnywhere, Category = Animations)
+	UAnimMontage* heavyAttackMontage;
 	
 	UPROPERTY(EditAnywhere, Category = Animations)
 	UAnimMontage* hitMontage;
@@ -101,6 +124,15 @@ public:
 	UPROPERTY(EditAnywhere, Category = UI)
 	UUI* GameplayUI; //Esto coge un objeto
 	
+	UPROPERTY(EditAnywhere, Category = UI)
+	TSubclassOf<UUserWidget> pauseClass;
+	
+	UPROPERTY(EditAnywhere, Category = UI)
+	TSubclassOf<UUserWidget> deathClass;
+	
+	UPROPERTY()
+	UUserWidget* pauseUI;
+	
 	UPROPERTY(editAnywhere, Category = Audio)
 	USoundCue* walkSFX;
 	UPROPERTY(EditAnywhere, Category = Audio)
@@ -108,17 +140,34 @@ public:
 	UPROPERTY(EditAnywhere, Category = Audio)
 	USoundBase* climbSFX;
 	UPROPERTY(EditAnywhere, Category = Audio)
-	USoundCue* attackSFX;
+	USoundBase* musicSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	float climbSoundInterval = 0.4;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* attackSFX;
 	UPROPERTY(EditAnywhere, Category = Audio)
 	USoundBase* deathSFX;
 	UPROPERTY(EditAnywhere, Category = Audio)
 	USoundBase* hitSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* fallSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* landSFX;
+	UPROPERTY(EditAnywhere, Category = Audio)
+	float fallSoundHeight = 400;
+	
+	float fallStartZ;
+	bool fallSoundPlayed;
+	UPROPERTY()
+	UAudioComponent* fallSound;
 
 	UAudioManager_CPP* audioManager;
 	
 	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
+	
+	virtual void Landed(const FHitResult& Hit) override;
 
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
@@ -126,10 +175,18 @@ public:
 	void Move(const FInputActionValue& value);
 	void StopMovement();
 	void Pause(const FInputActionValue& value);
+	void ResumeGame();
+	void FinishDeath();
+	void StopFallSound();
+	void PlayClimbSound();
 	void Punch(const FInputActionValue& value);
 	UFUNCTION()
 	void FinishCombo(UAnimMontage* animMontage, bool interrupted);
 	void StartCombo(int _step);
+	void HeavyAttack(const FInputActionValue& value);
+	UFUNCTION()
+	void FinishHeavyAttack(UAnimMontage* animMontage, bool interrupted);
+	void ResetHeavyAttack();
 	void Jumping(const FInputActionValue& value);
 	void Climb(const FInputActionValue& value);
 	void ResetClimb();
@@ -154,9 +211,11 @@ public:
 	void FootCollider();
 	void KneeCollider();
 	void DesactivateColliders();
+	void PlayAttackSound();
 	
 	void TakeDamage(float damage);
 	void RecuperarInputs();
 	
 	void GetCollectionables(ACollectionable_CPP* tennisBall);
+	void GetHealth(float _cura);
 };

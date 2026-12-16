@@ -24,6 +24,10 @@ public:
 	UPROPERTY(meta = (BindWidget))
 	UTextBlock* CollectionableText;
 	
+	UPROPERTY(meta = (BindWidget))
+	UProgressBar* HeavyBar;
+	
 	void UpdateLife();
 	void UpdateCollectionableText();
+	void UpdateHeavyBar(float _percent);
 };

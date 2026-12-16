@@ -15,6 +15,7 @@ class PLATAFORMAS25D_API UAudioManager_CPP : public UGameInstanceSubsystem
 	GENERATED_BODY()
 	
 public:
+	UPROPERTY()
 	UAudioComponent* musicSFX;
 	
 	void PlaySound(USoundBase* _sfx, FVector _location);

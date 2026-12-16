@@ -16,7 +16,6 @@ ATrapDoor_CPP::ATrapDoor_CPP()
 	trapDoor = CreateDefaultSubobject<UStaticMeshComponent>("TrapDoor");
 	doorCollider = CreateDefaultSubobject<UBoxComponent>("DoorCollider");
 	
-	//El root no se mueve, solo gira la malla. Asi el collider se queda quieto
 	RootComponent = root;
 	trapDoor->SetupAttachment(RootComponent);
 	doorCollider->SetupAttachment(RootComponent);
@@ -33,7 +32,6 @@ void ATrapDoor_CPP::BeginPlay()
 		progressTimeline.BindUFunction(this, "TimelineProgress");
 		timeLine->AddInterpFloat(timelineCurve, progressTimeline);
 		
-		//Sin loop, solo baja y sube una vez cada vez que se pisa
 		timeLine->SetLooping(false);
 		timeLine->SetPlayRate(1.0f);
 	}
@@ -56,7 +54,6 @@ void ATrapDoor_CPP::OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AAc
 {
 	AMainCharacterCPP* _player = Cast<AMainCharacterCPP>(OtherActor);
 	
-	//Si ya se esta moviendo no se vuelve a activar
 	if (IsValid(_player) && timeLine->IsPlaying() == false)
 	{
 		timeLine->PlayFromStart();

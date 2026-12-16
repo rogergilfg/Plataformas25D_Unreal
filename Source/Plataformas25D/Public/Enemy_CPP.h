@@ -33,13 +33,17 @@ public:
 	float life;
 	UPROPERTY(EditAnywhere, Category = Stats)
 	float damage;
+	UPROPERTY(EditAnywhere, Category = Stats)
+	float stopDistance = 60;
 	
 	
 	bool OnHit;
 	bool IsPunching;
 	bool PlayerDetected;
+	bool PlayerHit;
 	
 	FTimerHandle PunchTimer;
+	FTimerHandle DeathTimer;
 	
 	AMainCharacterCPP* player;
 	
@@ -85,6 +89,7 @@ public:
 	
 	void TakeDamage(float _damage, int _combo);
 	void FinishHit();
+	void FinishDeath();
 	
 	void AttackColliderLeft();
 	void AttackColliderRight();

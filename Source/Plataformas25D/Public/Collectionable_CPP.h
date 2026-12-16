@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AudioManager_CPP.h"
 #include "Components/SphereComponent.h"
 #include "GameFramework/Actor.h"
 #include "Collectionable_CPP.generated.h"
@@ -17,6 +18,11 @@ public:
 	ACollectionable_CPP();
 
 	USphereComponent* tennisBall;
+	
+	UPROPERTY(EditAnywhere, Category = Audio)
+	USoundBase* collectSFX;
+	
+	UAudioManager_CPP* audioManager;
 	
 protected:
 	// Called when the game starts or when spawned

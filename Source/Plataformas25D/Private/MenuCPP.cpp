@@ -3,6 +3,7 @@
 
 #include "MenuCPP.h"
 
+#include "MyGameInstance.h"
 #include "Components/Button.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -17,6 +18,20 @@ void UMenuCPP::NativeConstruct()
 
 void UMenuCPP::PlayButtonClicked()
 {
+	UMyGameInstance* gameInstance = Cast<UMyGameInstance>(GetGameInstance());
+	if (IsValid(gameInstance))
+	{
+		gameInstance->life = gameInstance->maxLife;
+		gameInstance->collectionable = 0;
+	}
+	
+	APlayerController* playerController = GetOwningPlayer();
+	if (IsValid(playerController))
+	{
+		playerController->SetInputMode(FInputModeGameOnly());
+		playerController->bShowMouseCursor = false;
+	}
+	
 	UGameplayStatics::OpenLevel(this, "Escena1");
 }
 

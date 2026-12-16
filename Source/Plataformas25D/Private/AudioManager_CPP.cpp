@@ -14,7 +14,14 @@ void UAudioManager_CPP::PlaySound(USoundBase* _sfx, FVector _location)
 
 void UAudioManager_CPP::PlayMusic(USoundBase* _music)
 {
-	musicSFX = UGameplayStatics::SpawnSound2D(this, _music);
+	if (IsValid(musicSFX) && musicSFX->IsPlaying() && musicSFX->Sound == _music)
+	{
+		return;
+	}
+	
+	StopSound();
+	
+	musicSFX = UGameplayStatics::SpawnSound2D(this, _music, 1, 1, 0, nullptr, true);
 }
 
 void UAudioManager_CPP::StopSound()

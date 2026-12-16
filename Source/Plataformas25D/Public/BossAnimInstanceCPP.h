@@ -8,7 +8,7 @@
 #include "BossAnimInstanceCPP.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
 class PLATAFORMAS25D_API UBossAnimInstanceCPP : public UAnimInstance
@@ -16,7 +16,7 @@ class PLATAFORMAS25D_API UBossAnimInstanceCPP : public UAnimInstance
 	GENERATED_BODY()
 	
 public:
-	
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	ABoss_CPP* boss;
 	
@@ -26,12 +26,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	float horizontalSpeed;
 	
-	virtual void NativeUpdateAnimation(float DeltaSeconds) override; //Es como un update del blueprint en el Anim
+	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 	
-	virtual void NativeInitializeAnimation() override; // Es como un start del blueprint en el Anim
+	virtual void NativeInitializeAnimation() override;
 	
-	//Notifies que ya tienen puestos las animaciones del boss
-	//Unreal llama solo a la funcion que se llame AnimNotify_ + el nombre del notify
 	UFUNCTION()
 	void AnimNotify_AttackRight();
 	UFUNCTION()
